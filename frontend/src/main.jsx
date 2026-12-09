@@ -134,7 +134,10 @@ const pluralize = (count, singular, plural = `${singular}s`) =>
   `${count} ${count === 1 ? singular : plural}`;
 
 function App() {
-  const [theme, setTheme] = useState(() => localStorage.getItem("reviewpilot_theme") || "dark");
+  const [theme, setTheme] = useState(() => {
+    const saved = localStorage.getItem("reviewpilot_theme");
+    return saved === "light" ? "light" : "dark";
+  });
   const [activeTab, setActiveTab] = useState("home"); // home | overview | repo | code | prs
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
@@ -453,13 +456,23 @@ function App() {
 
       {/* Left Navigation Sidebar */}
       <aside className={"sidebar " + (mobileNavOpen ? "open" : "")} aria-label="Primary Navigation">
-        <button className="brand-btn" onClick={() => navigateTo("home")} aria-label="ReviewPilot Home">
-          <div className="brand-left">
-            <div className="brand-mark"><Shield size={14}/></div>
-            <span>ReviewPilot</span>
-          </div>
-          <span className="brand-tag">v0.2</span>
-        </button>
+        <div style={{ display: "flex", alignItems: "center", borderBottom: "1px solid var(--border-hairline)" }}>
+          <button className="brand-btn" style={{ borderBottom: "none" }} onClick={() => navigateTo("home")} aria-label="ReviewPilot Home">
+            <div className="brand-left">
+              <div className="brand-mark"><Shield size={14}/></div>
+              <span>ReviewPilot</span>
+            </div>
+            <span className="brand-tag">v0.2</span>
+          </button>
+          <button
+            className="btn btn-ghost btn-icon mobile-close-btn"
+            style={{ marginRight: "8px" }}
+            aria-label="Close navigation menu"
+            onClick={() => setMobileNavOpen(false)}
+          >
+            <X size={15}/>
+          </button>
+        </div>
 
         <nav className="sidebar-nav">
           <div className="nav-section-label">Workbench</div>
@@ -532,8 +545,8 @@ function App() {
               <Menu size={16}/>
             </button>
             <div className="breadcrumb">
-              <span>ReviewPilot</span>
-              <span>/</span>
+              <span className="breadcrumb-root">ReviewPilot</span>
+              <span className="breadcrumb-sep">/</span>
               <strong>{tabTitles[activeTab]}</strong>
             </div>
           </div>
@@ -541,7 +554,7 @@ function App() {
           <div className="topbar-actions">
             <button className="status-chip" onClick={fetchLiveState} title="Refresh API health">
               <span className={"dot " + (apiStatus === "Online" ? "online" : "offline")}/>
-              <span>{apiStatus === "Online" ? "API Online" : apiStatus}</span>
+              <span className="status-chip-text">{apiStatus === "Online" ? "API Online" : apiStatus}</span>
             </button>
 
             <button
