@@ -1,15 +1,12 @@
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Activity, ArrowUpRight, CheckCircle2, ChevronRight,
-  Code2, GitPullRequest, Github, LayoutDashboard, Search,
-  Shield, Terminal, X, RefreshCw, Copy, Check, FileText,
-  Globe, Play, AlertTriangle, User, LogIn, LogOut, Mail,
-  Lock, Settings, Key, ExternalLink, ShieldCheck
+  AlertTriangle, Check, CheckCircle2, Code2, Copy, GitPullRequest,
+  Globe, LayoutDashboard, LogIn, LogOut, Mail, Moon, Play,
+  Settings, Shield, Sun, Terminal, User, X
 } from "lucide-react";
 import "./styles.css";
 import {
-  getSupabase,
   isSupabaseConfigured,
   getSupabaseConfig,
   setCustomSupabaseConfig,
@@ -48,7 +45,7 @@ const safeFetchJson = async (url, options = {}) => {
     }
   }
   if (!res.ok) {
-    const errorMsg = data?.detail || data?.message || `Request failed with HTTP status ${res.status}`;
+    const errorMsg = data?.detail || data?.message || `Request failed with HTTP ${res.status}`;
     const error = new Error(errorMsg);
     error.status = res.status;
     error.data = data;
@@ -76,12 +73,10 @@ const MULTI_LANG_PRESETS = {
     ext: "js",
     sample: `function authenticateUser(req, res) {
     const { token, role } = req.body;
-    // Loose equality performs implicit type coercion
     if (token == "demo-token") {
         console.log("Logged in as: " + role);
         return res.json({ success: true });
     }
-    // Command execution with untrusted input
     const child = require("child_process");
     child.exec("ping -c 1 " + req.query.host);
 }`
@@ -97,10 +92,7 @@ import (
 )
 
 func ReadConfig(path string) error {
-    file, err := os.Open(path)
-    for i := 0; i < 5; i++ {
-        defer file.Close() // Defer inside loop only runs when function returns
-    }
+    file, _ := os.Open(path)
     _, _ = file.Stat()
     fmt.Println("Config loaded")
     return nil
@@ -110,7 +102,6 @@ func ReadConfig(path string) error {
     label: "Rust",
     ext: "rs",
     sample: `pub fn process_order(order_id: Option<u64>) -> u64 {
-    // Direct unwrap will panic thread if Option is None
     let id = order_id.unwrap();
     println!("Processing order: {}", id);
     id * 2
@@ -120,11 +111,10 @@ func ReadConfig(path string) error {
     label: "Java",
     ext: "java",
     sample: `public class UserService {
-    public boolean checkRole(String role, String inputQuery) {
-        if (role == "ADMIN") { // String reference equality
+    public boolean checkRole(String role) {
+        if (role == "ADMIN") {
             System.out.println("Admin access granted");
         }
-        String sql = "SELECT * FROM accounts WHERE name = '" + inputQuery + "'";
         return true;
     }
 }`
@@ -134,7 +124,6 @@ func ReadConfig(path string) error {
     ext: "cpp",
     sample: `void copy_buffer(const char *untrusted_input) {
     char local_buffer[32];
-    // Unbounded strcpy can overflow stack buffer
     strcpy(local_buffer, untrusted_input);
     printf("Copied buffer: %s\\n", local_buffer);
 }`
@@ -142,8 +131,9 @@ func ReadConfig(path string) error {
 };
 
 function App() {
-  const [activeTab, setActiveTab] = useState("overview"); // overview | repo | code | prs
-  const [apiStatus, setApiStatus] = useState("Checking...");
+  const [theme, setTheme] = useState(() => localStorage.getItem("reviewpilot_theme") || "dark");
+  const [activeTab, setActiveTab] = useState("overview");
+  const [apiStatus, setApiStatus] = useState("Checking");
   const [pulls, setPulls] = useState([]);
   const [metrics, setMetrics] = useState({
     total_prs: 0,
@@ -152,10 +142,10 @@ function App() {
     accuracy: 95
   });
 
-  // User Auth State
+  // Auth State
   const [user, setUser] = useState(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [authMode, setAuthMode] = useState("signin"); // signin | signup | config
+  const [authMode, setAuthMode] = useState("signin");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
   const [authFullName, setAuthFullName] = useState("");
@@ -164,58 +154,44 @@ function App() {
   const [authSuccess, setAuthSuccess] = useState("");
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
-  // Supabase Config State
+  // Supabase Config
   const [sbUrl, setSbUrl] = useState(getSupabaseConfig().url);
   const [sbKey, setSbKey] = useState(getSupabaseConfig().anonKey);
-  const [useSupabase, setUseSupabase] = useState(isSupabaseConfigured());
 
-  // Email Confirmation Modal State
+  // Email Log Modal
   const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [sentEmails, setSentEmails] = useState([]);
   const [emailLoading, setEmailLoading] = useState(false);
 
-  // Direct Code Runner State
+  // Code Runner
   const [selectedLang, setSelectedLang] = useState("python");
-  const [codeSnippet, setCodeSnippet] = useState(MULTI_LANG_PRESETS["python"].sample);
+  const [codeSnippet, setCodeSnippet] = useState(MULTI_LANG_PRESETS.python.sample);
   const [codeBusy, setCodeBusy] = useState(false);
   const [codeError, setCodeError] = useState("");
   const [codeResult, setCodeResult] = useState(null);
 
-  // Remote Repository State
+  // Repo Audit
   const [repoInput, setRepoInput] = useState("https://github.com/Mahirlokare/ai-code-reviewer");
   const [repoBusy, setRepoBusy] = useState(false);
   const [repoError, setRepoError] = useState("");
   const [repoSuccess, setRepoSuccess] = useState("");
   const [repoResult, setRepoResult] = useState(null);
+  const [repoSeverityFilter, setRepoSeverityFilter] = useState("all");
 
-  // PR Inspection Modal & Filters
+  // Modals & Filters
   const [selectedPr, setSelectedPr] = useState(null);
   const [copiedIndex, setCopiedIndex] = useState(null);
-  const [repoSeverityFilter, setRepoSeverityFilter] = useState("all"); // all | critical | high | medium | low
   const [prSearchQuery, setPrSearchQuery] = useState("");
 
-  const renderDiffLines = (patchText) => {
-    if (!patchText) return null;
-    const lines = patchText.split("\n");
-    return (
-      <div className="diff-viewer">
-        {lines.map((line, i) => {
-          let cls = "diff-line ctx";
-          if (line.startsWith("+") && !line.startsWith("+++")) cls = "diff-line add";
-          else if (line.startsWith("-") && !line.startsWith("---")) cls = "diff-line del";
-          return <div key={i} className={cls}>{line || " "}</div>;
-        })}
-      </div>
-    );
-  };
-
-  // Check auth and health on load
   useEffect(() => {
-    // 1. Check Supabase session
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("reviewpilot_theme", theme);
+  }, [theme]);
+
+  useEffect(() => {
     getSupabaseCurrentUser().then((sbUser) => {
       if (sbUser) {
         setUser(sbUser);
-        // Sync to backend
         fetch(API_BASE + "/api/v1/auth/supabase-sync", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -227,7 +203,6 @@ function App() {
           }),
         }).catch(() => {});
       } else {
-        // Fallback to local stored user
         const stored = localStorage.getItem("reviewpilot_user");
         if (stored) {
           try { setUser(JSON.parse(stored)); } catch {}
@@ -235,7 +210,6 @@ function App() {
       }
     });
 
-    // 2. Fetch live health and metrics
     fetchLiveState();
     const timer = setInterval(fetchLiveState, 20000);
     return () => clearInterval(timer);
@@ -272,20 +246,18 @@ function App() {
     try {
       if (authMode === "config") {
         setCustomSupabaseConfig(sbUrl, sbKey);
-        setUseSupabase(Boolean(sbUrl && sbKey));
-        setAuthSuccess("Supabase configuration updated successfully.");
-        setTimeout(() => setAuthModalOpen(false), 1000);
+        setAuthSuccess("Supabase configuration saved for this session.");
+        setTimeout(() => setAuthModalOpen(false), 900);
         return;
       }
 
-      // If Supabase is configured, use Supabase Auth
       if (isSupabaseConfigured()) {
         if (authMode === "signup") {
           const res = await supabaseSignUp(authEmail, authPassword, {
             fullName: authFullName,
             username: authEmail.split("@")[0]
           });
-          setAuthSuccess("Registration initiated! Supabase has dispatched a confirmation email to " + authEmail + ". Check your inbox to verify your account.");
+          setAuthSuccess("Registration initiated. Check your inbox for the Supabase confirmation email.");
           if (res.user) {
             const u = {
               id: res.user.id,
@@ -310,12 +282,11 @@ function App() {
             };
             setUser(u);
             localStorage.setItem("reviewpilot_user", JSON.stringify(u));
-            setAuthSuccess("Signed in successfully via Supabase Auth.");
-            setTimeout(() => setAuthModalOpen(false), 1000);
+            setAuthSuccess("Signed in via Supabase Auth.");
+            setTimeout(() => setAuthModalOpen(false), 900);
           }
         }
       } else {
-        // Fallback to backend local auth engine
         const endpoint = authMode === "signup" ? "/api/v1/auth/signup" : "/api/v1/auth/signin";
         const payload = authMode === "signup"
           ? { username: authEmail.split("@")[0], email: authEmail, password: authPassword, full_name: authFullName }
@@ -331,10 +302,10 @@ function App() {
         localStorage.setItem("reviewpilot_user", JSON.stringify(data.user));
         localStorage.setItem("reviewpilot_token", data.token);
         setAuthSuccess(data.message || "Authenticated successfully.");
-        setTimeout(() => setAuthModalOpen(false), 1200);
+        setTimeout(() => setAuthModalOpen(false), 1000);
       }
     } catch (err) {
-      setAuthError(err.message || "Authentication error occurred.");
+      setAuthError(err.message || "Authentication failed.");
     } finally {
       setAuthBusy(false);
     }
@@ -361,11 +332,8 @@ function App() {
       const data = await safeFetchJson(API_BASE + "/api/v1/auth/emails" + q, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      if (Array.isArray(data)) {
-        setSentEmails(data);
-      }
-    } catch (e) {
-      console.warn("Could not load email list:", e);
+      if (Array.isArray(data)) setSentEmails(data);
+    } catch {
       setSentEmails([]);
     } finally {
       setEmailLoading(false);
@@ -407,10 +375,10 @@ function App() {
         body: JSON.stringify({ repo_url_or_slug: repoInput.trim() })
       });
       setRepoResult(data);
-      setRepoSuccess(`Audit complete for ${data.pull_request}! Quality score: ${data.score}/100.`);
+      setRepoSuccess(`Audit complete for ${data.pull_request} — Score ${data.score}/100`);
       fetchLiveState();
     } catch (e) {
-      setRepoError(e.message || "Failed to audit repository target.");
+      setRepoError(e.message || "Failed to audit repository.");
     } finally {
       setRepoBusy(false);
     }
@@ -419,393 +387,276 @@ function App() {
   const copyPatch = (patchText, idx) => {
     navigator.clipboard.writeText(patchText);
     setCopiedIndex(idx);
-    setTimeout(() => setCopiedIndex(null), 2000);
+    setTimeout(() => setCopiedIndex(null), 1800);
   };
+
+  const renderDiffLines = (patchText) => {
+    if (!patchText) return null;
+    return (
+      <div className="diff-box">
+        {patchText.split("\n").map((line, i) => {
+          let cls = "diff-line ctx";
+          if (line.startsWith("+") && !line.startsWith("+++")) cls = "diff-line add";
+          else if (line.startsWith("-") && !line.startsWith("---")) cls = "diff-line del";
+          return <div key={i} className={cls}>{line || " "}</div>;
+        })}
+      </div>
+    );
+  };
+
+  const tabTitles = {
+    overview: "Overview",
+    repo: "Repository Audit",
+    code: "Code Runner",
+    prs: "Pull Requests"
+  };
+
+  const filteredPulls = pulls.filter(
+    p => !prSearchQuery ||
+      p.title.toLowerCase().includes(prSearchQuery.toLowerCase()) ||
+      p.repo.toLowerCase().includes(prSearchQuery.toLowerCase())
+  );
 
   return (
     <div className="app-shell">
-      {/* Sidebar */}
+      {/* Left Navigation Sidebar */}
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-title">
-            <div className="brand-icon-wrapper">
-              <Shield size={16}/>
-            </div>
+          <div className="brand-left">
+            <div className="brand-mark"><Shield size={15}/></div>
             <span>ReviewPilot</span>
           </div>
-          <span className="brand-badge">v0.2</span>
+          <span className="brand-version">v0.2</span>
         </div>
 
-        <nav className="nav-section">
-          <div className="nav-label">Workspace</div>
-          <button
-            className={"nav-item " + (activeTab === "overview" ? "active" : "")}
-            onClick={() => setActiveTab("overview")}
-          >
-            <LayoutDashboard size={15}/>
-            <span>Overview</span>
+        <nav className="sidebar-nav">
+          <div className="nav-group-label">Workspace</div>
+          <button className={"nav-link " + (activeTab === "overview" ? "active" : "")} onClick={() => setActiveTab("overview")}>
+            <LayoutDashboard size={16}/><span>Overview</span>
           </button>
-          <button
-            className={"nav-item " + (activeTab === "repo" ? "active" : "")}
-            onClick={() => setActiveTab("repo")}
-          >
-            <Globe size={15}/>
-            <span>Review Repository</span>
+          <button className={"nav-link " + (activeTab === "repo" ? "active" : "")} onClick={() => setActiveTab("repo")}>
+            <Globe size={16}/><span>Repository Audit</span>
           </button>
-          <button
-            className={"nav-item " + (activeTab === "code" ? "active" : "")}
-            onClick={() => setActiveTab("code")}
-          >
-            <Code2 size={15}/>
-            <span>Code Runner</span>
+          <button className={"nav-link " + (activeTab === "code" ? "active" : "")} onClick={() => setActiveTab("code")}>
+            <Code2 size={16}/><span>Code Runner</span>
           </button>
-          <button
-            className={"nav-item " + (activeTab === "prs" ? "active" : "")}
-            onClick={() => setActiveTab("prs")}
-          >
-            <GitPullRequest size={15}/>
-            <span>Pull Requests</span>
+          <button className={"nav-link " + (activeTab === "prs" ? "active" : "")} onClick={() => setActiveTab("prs")}>
+            <GitPullRequest size={16}/><span>Pull Requests</span>
           </button>
-
-          <div className="nav-label" style={{ marginTop: "18px" }}>Platform Engine</div>
-          <div className="engine-status-box">
-            <div className="status-row">
-              <div className="status-label-group">
-                <span className={"status-dot " + (apiStatus === "Online" ? "online" : "offline")}/>
-                <span>Review Engine</span>
-              </div>
-              <span style={{ fontSize: "10px", color: apiStatus === "Online" ? "var(--supabase-green)" : "var(--danger)", fontWeight: 600 }}>
-                {apiStatus === "Online" ? "Ready" : "Waking..."}
-              </span>
-            </div>
-            <div className="status-row">
-              <div className="status-label-group">
-                <span className="status-dot online"/>
-                <span>{isSupabaseConfigured() ? "Supabase Auth" : "PBKDF2 Auth"}</span>
-              </div>
-              <span style={{ fontSize: "10px", color: "var(--supabase-green)", fontWeight: 600 }}>
-                Active
-              </span>
-            </div>
-          </div>
         </nav>
 
         <div className="sidebar-footer">
-          {user ? (
-            <div className="user-card" onClick={() => setUserMenuOpen(!userMenuOpen)}>
-              <div className={"user-avatar " + (user.provider === "supabase" ? "supabase" : "")}>
-                {user.username.slice(0, 2).toUpperCase()}
-              </div>
-              <div className="user-info">
-                <div className="user-name">@{user.username}</div>
-                <div className="user-email">{user.email}</div>
-              </div>
+          <div className="health-panel">
+            <div className="health-row">
+              <span className="health-label">
+                <span className={"dot " + (apiStatus === "Online" ? "online" : "offline")}/>
+                Review Engine
+              </span>
+              <span style={{ fontWeight: 600, color: apiStatus === "Online" ? "var(--success)" : "var(--danger)" }}>
+                {apiStatus}
+              </span>
             </div>
-          ) : (
-            <div style={{ display: "flex", gap: "6px" }}>
-              <button
-                className="btn btn-secondary"
-                style={{ flex: 1, fontSize: "11.5px" }}
-                onClick={() => { setAuthMode("signin"); setAuthError(""); setAuthSuccess(""); setAuthModalOpen(true); }}
-              >
-                <LogIn size={13}/> Sign in
-              </button>
-              <button
-                className="btn btn-primary"
-                style={{ flex: 1, fontSize: "11.5px" }}
-                onClick={() => { setAuthMode("signup"); setAuthError(""); setAuthSuccess(""); setAuthModalOpen(true); }}
-              >
-                Sign up
-              </button>
+            <div className="health-row">
+              <span className="health-label">
+                <span className="dot online"/>
+                {isSupabaseConfigured() ? "Supabase Auth" : "PBKDF2 Auth"}
+              </span>
+              <span style={{ fontWeight: 600, color: "var(--success)" }}>Active</span>
             </div>
-          )}
+          </div>
         </div>
       </aside>
 
-      {/* Main Content Area */}
-      <div className="main-wrapper">
-        <header className="top-header">
-          <div className="header-left">
-            <div className="breadcrumbs">
-              <span style={{ color: "var(--color-muted-foreground)" }}>ReviewPilot</span>
-              <span style={{ color: "var(--color-border-hover)" }}>/</span>
-              <span className="breadcrumbs-current">
-                {activeTab === "overview" && "Dashboard"}
-                {activeTab === "repo" && "Repository Audit"}
-                {activeTab === "code" && "Code Runner"}
-                {activeTab === "prs" && "Pull Requests"}
-              </span>
-            </div>
+      {/* Main Content */}
+      <div className="main-area">
+        <header className="topbar">
+          <div className="topbar-breadcrumb">
+            <span>ReviewPilot</span>
+            <span>/</span>
+            <strong>{tabTitles[activeTab]}</strong>
           </div>
 
-          <div className="header-right">
-            <div
-              className="status-indicator"
-              onClick={fetchLiveState}
-              title="Click to refresh server connection"
-            >
-              <span className={"status-dot " + (apiStatus === "Online" ? "online" : "offline")}/>
-              <span>{apiStatus === "Online" ? "API Connected" : "Connecting..."}</span>
+          <div className="topbar-actions">
+            <div className="status-chip" onClick={fetchLiveState} title="Refresh API status">
+              <span className={"dot " + (apiStatus === "Online" ? "online" : "offline")}/>
+              <span>{apiStatus === "Online" ? "API Online" : "Connecting"}</span>
             </div>
 
             <button
-              className="btn btn-outline"
-              style={{ padding: "4px 8px" }}
+              className="btn btn-ghost btn-icon"
+              title={theme === "dark" ? "Switch to Light Theme" : "Switch to Dark Theme"}
+              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            >
+              {theme === "dark" ? <Sun size={15}/> : <Moon size={15}/>}
+            </button>
+
+            <button
+              className="btn btn-ghost btn-icon"
               title="Supabase Settings"
               onClick={() => { setAuthMode("config"); setAuthError(""); setAuthSuccess(""); setAuthModalOpen(true); }}
             >
-              <Settings size={14}/>
+              <Settings size={15}/>
             </button>
 
             {user ? (
               <div style={{ position: "relative" }}>
-                <button
-                  className="btn btn-secondary"
-                  onClick={() => setUserMenuOpen(!userMenuOpen)}
-                >
-                  <User size={13}/>
+                <button className="btn btn-secondary" onClick={() => setUserMenuOpen(!userMenuOpen)}>
+                  <User size={14}/>
                   <span>@{user.username}</span>
                 </button>
                 {userMenuOpen && (
-                  <div className="dropdown-menu">
-                    <div style={{ padding: "8px 10px", borderBottom: "1px solid var(--border-color)", marginBottom: "4px" }}>
-                      <div style={{ fontWeight: 600, fontSize: "12px", color: "var(--text-primary)" }}>{user.full_name || user.username}</div>
+                  <div className="dropdown">
+                    <div style={{ padding: "8px 10px", borderBottom: "1px solid var(--border-subtle)", marginBottom: "4px" }}>
+                      <div style={{ fontWeight: 600, fontSize: "12.5px" }}>{user.full_name || user.username}</div>
                       <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>{user.email}</div>
-                      <div style={{ fontSize: "10px", color: "#34d399", marginTop: "3px" }}>
-                        ✓ {user.provider === "supabase" ? "Supabase Authenticated" : "Verified Account"}
-                      </div>
                     </div>
-                    <button className="dropdown-item" onClick={() => { setUserMenuOpen(false); loadEmails(); }}>
-                      <Mail size={13}/>
-                      <span>Confirmation Emails</span>
+                    <button className="dropdown-btn" onClick={() => { setUserMenuOpen(false); loadEmails(); }}>
+                      <Mail size={14}/><span>Confirmation Emails</span>
                     </button>
-                    <button className="dropdown-item danger" onClick={handleSignOut}>
-                      <LogOut size={13}/>
-                      <span>Sign out</span>
+                    <button className="dropdown-btn danger" onClick={handleSignOut}>
+                      <LogOut size={14}/><span>Sign out</span>
                     </button>
                   </div>
                 )}
               </div>
             ) : (
               <button
-                className="btn btn-secondary"
+                className="btn btn-primary"
                 onClick={() => { setAuthMode("signin"); setAuthError(""); setAuthSuccess(""); setAuthModalOpen(true); }}
               >
-                <LogIn size={13}/> Sign in
+                <LogIn size={14}/><span>Sign in</span>
               </button>
             )}
           </div>
         </header>
 
-        <main className="page-content">
+        <main className="page-container">
           {/* TAB 1: OVERVIEW */}
           {activeTab === "overview" && (
             <div>
-              <div className="page-header">
-                <h1 className="page-title">Code Review Dashboard</h1>
-                <p className="page-description">
-                  Automated security analysis, bug detection, and style review for pull requests and repositories.
-                </p>
+              <div className="page-head">
+                <div>
+                  <h1 className="page-title">Code Review Dashboard</h1>
+                  <p className="page-subtitle">Automated security scanning, static analysis, and pull request quality tracking.</p>
+                </div>
+                <button className="btn btn-primary" onClick={() => setActiveTab("code")}>
+                  <Play size={13}/><span>Open Code Runner</span>
+                </button>
               </div>
 
-              <div className="stat-grid">
-                <div className="stat-box">
-                  <div className="stat-top-row">
-                    <div className="stat-icon"><GitPullRequest size={15}/></div>
-                    <span className="stat-badge">Automated</span>
-                  </div>
-                  <div className="stat-label">Pull Requests Audited</div>
-                  <div className="stat-value">{metrics.total_prs}</div>
-                  <div className="stat-caption">Continuous inspection</div>
+              <div className="kpi-grid">
+                <div className="kpi-card">
+                  <div className="kpi-top"><span>Pull Requests Audited</span><GitPullRequest size={15}/></div>
+                  <div className="kpi-value">{metrics.total_prs}</div>
+                  <div className="kpi-foot">Persisted in SQLite</div>
                 </div>
-
-                <div className="stat-box">
-                  <div className="stat-top-row">
-                    <div className="stat-icon" style={{ color: "#f59e0b" }}><AlertTriangle size={15}/></div>
-                    <span className="stat-badge">Multi-Agent</span>
-                  </div>
-                  <div className="stat-label">Total Findings Caught</div>
-                  <div className="stat-value">{metrics.issues_caught}</div>
-                  <div className="stat-caption">Security, bugs & quality</div>
+                <div className="kpi-card">
+                  <div className="kpi-top"><span>Total Findings</span><AlertTriangle size={15}/></div>
+                  <div className="kpi-value">{metrics.issues_caught}</div>
+                  <div className="kpi-foot">Across 4 review agents</div>
                 </div>
-
-                <div className="stat-box">
-                  <div className="stat-top-row">
-                    <div className="stat-icon" style={{ color: "#ef4444" }}><Shield size={15}/></div>
-                    <span className="stat-badge">Enforced</span>
-                  </div>
-                  <div className="stat-label">Critical Issues Blocked</div>
-                  <div className="stat-value">{metrics.critical_blocked}</div>
-                  <div className="stat-caption">Zero CVE tolerance</div>
+                <div className="kpi-card">
+                  <div className="kpi-top"><span>Critical & High Blocked</span><Shield size={15}/></div>
+                  <div className="kpi-value">{metrics.critical_blocked}</div>
+                  <div className="kpi-foot">OWASP & secret checks</div>
                 </div>
-
-                <div className="stat-box">
-                  <div className="stat-top-row">
-                    <div className="stat-icon" style={{ color: "#10b981" }}><CheckCircle2 size={15}/></div>
-                    <span className="stat-badge">Passing</span>
-                  </div>
-                  <div className="stat-label">Average Quality Score</div>
-                  <div className="stat-value">{metrics.accuracy}%</div>
-                  <div className="stat-caption">Target threshold ≥80%</div>
+                <div className="kpi-card">
+                  <div className="kpi-top"><span>Avg Quality Score</span><CheckCircle2 size={15}/></div>
+                  <div className="kpi-value">{metrics.accuracy}%</div>
+                  <div className="kpi-foot">Target threshold ≥80%</div>
                 </div>
               </div>
 
-              {/* Bento Grid: Quick Audit Hub & Platform Telemetry */}
-              <div className="bento-grid-2col">
-                <div className="card" style={{ margin: 0 }}>
-                  <div className="card-header">
+              <div className="overview-grid">
+                <div className="surface-card no-mb">
+                  <div className="card-head">
                     <div>
                       <div className="card-title">Quick Repository Audit</div>
-                      <div className="card-desc">Audit any public GitHub repo, PR, or commit patch in real time</div>
+                      <div className="card-subtitle">Enter any public GitHub repo slug, PR URL, or commit URL</div>
                     </div>
-                    <button className="btn btn-outline" style={{ fontSize: "11px", padding: "4px 8px" }} onClick={() => setActiveTab("repo")}>
-                      Full View →
-                    </button>
+                    <button className="btn btn-ghost btn-sm" onClick={() => setActiveTab("repo")}>Full View →</button>
                   </div>
-
-                  <div className="input-row" style={{ marginBottom: "10px" }}>
+                  <div className="input-group">
                     <input
                       type="text"
-                      className="input-field"
-                      placeholder="e.g. owner/repo, PR URL, or commit URL"
+                      className="input"
+                      placeholder="owner/repo or https://github.com/owner/repo"
                       value={repoInput}
                       onChange={e => setRepoInput(e.target.value)}
                     />
-                    <button
-                      className="btn btn-primary"
-                      disabled={repoBusy || !repoInput.trim()}
-                      onClick={runRepoReview}
-                    >
+                    <button className="btn btn-primary" disabled={repoBusy || !repoInput.trim()} onClick={runRepoReview}>
                       {repoBusy ? "Auditing..." : "Audit"}
                     </button>
                   </div>
-
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "12px" }}>
-                    <span style={{ fontSize: "11px", color: "var(--color-muted-foreground)" }}>Quick targets:</span>
-                    <span className="quick-pill" onClick={() => setRepoInput("pallets/flask")}>pallets/flask</span>
-                    <span className="quick-pill" onClick={() => setRepoInput("fastapi/fastapi")}>fastapi/fastapi</span>
-                    <span className="quick-pill" onClick={() => setRepoInput("RUJUTA06/-Low-Cost-Early-Disease-Screening-from-Medical-Images-TB-Diabetic-Retinopathy-")}>RUJUTA06/disease-screening</span>
+                  <div className="chip-row">
+                    <span style={{ fontSize: "11.5px", color: "var(--text-muted)" }}>Presets:</span>
+                    <button className="chip-btn" onClick={() => setRepoInput("pallets/flask")}>pallets/flask</button>
+                    <button className="chip-btn" onClick={() => setRepoInput("fastapi/fastapi")}>fastapi/fastapi</button>
+                    <button className="chip-btn" onClick={() => setRepoInput("Mahirlokare/ai-code-reviewer")}>Mahirlokare/ai-code-reviewer</button>
                   </div>
-
-                  {repoError && (
-                    <div className="alert alert-error" style={{ margin: "10px 0 0" }}>
-                      <AlertTriangle size={14}/>
-                      <span>{repoError}</span>
-                    </div>
-                  )}
-
+                  {repoError && <div className="alert alert-error"><AlertTriangle size={14}/><span>{repoError}</span></div>}
                   {repoResult && (
-                    <div style={{ marginTop: "12px", padding: "12px", background: "var(--color-primary)", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
-                        <span style={{ fontWeight: 600, fontSize: "13px", color: "#fff" }}>{repoResult.pull_request}</span>
-                        <span style={{ fontWeight: 700, fontFamily: "var(--font-mono)", color: repoResult.score >= 80 ? "var(--color-accent)" : "#fbbf24" }}>
-                          Score: {repoResult.score}/100
-                        </span>
-                      </div>
-                      <div style={{ fontSize: "11.5px", color: "var(--color-muted-foreground)", marginBottom: "8px" }}>
-                        {repoResult.summary?.slice(0, 110)}...
-                      </div>
-                      <button className="btn btn-secondary" style={{ width: "100%", fontSize: "11px", height: "28px" }} onClick={() => setActiveTab("repo")}>
-                        Inspect All {repoResult.findings?.length || 0} Findings & Patches
-                      </button>
+                    <div className="alert alert-success" style={{ justifyContent: "space-between" }}>
+                      <span><strong>{repoResult.pull_request}</strong> — Score {repoResult.score}/100 ({repoResult.findings?.length || 0} findings)</span>
+                      <button className="btn btn-secondary btn-sm" onClick={() => setActiveTab("repo")}>Inspect</button>
                     </div>
                   )}
                 </div>
 
-                {/* Telemetry Card */}
-                <div className="card" style={{ margin: 0, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-                  <div>
-                    <div className="card-header">
-                      <div>
-                        <div className="card-title">Engine Telemetry</div>
-                        <div className="card-desc">Multi-agent pipeline status</div>
-                      </div>
-                      <span className="stat-badge" style={{ color: "var(--color-accent)" }}>Active</span>
-                    </div>
-
-                    <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "11.5px" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 8px", background: "var(--color-primary)", borderRadius: "6px" }}>
-                        <span style={{ color: "var(--color-muted-foreground)" }}>OWASP Security Agent</span>
-                        <span style={{ color: "var(--color-accent)", fontWeight: 600, fontFamily: "var(--font-mono)" }}>ENFORCING</span>
-                      </div>
-                      <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 8px", background: "var(--color-primary)", borderRadius: "6px" }}>
-                        <span style={{ color: "var(--color-muted-foreground)" }}>Bug & AST Hunter</span>
-                        <span style={{ color: "var(--color-cyan)", fontWeight: 600, fontFamily: "var(--font-mono)" }}>ACTIVE</span>
-                      </div>
-                      <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 8px", background: "var(--color-primary)", borderRadius: "6px" }}>
-                        <span style={{ color: "var(--color-muted-foreground)" }}>Quality & Style Agent</span>
-                        <span style={{ color: "var(--color-cyan)", fontWeight: 600, fontFamily: "var(--font-mono)" }}>ACTIVE</span>
-                      </div>
-                      <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 8px", background: "var(--color-primary)", borderRadius: "6px" }}>
-                        <span style={{ color: "var(--color-muted-foreground)" }}>Persistence Storage</span>
-                        <span style={{ color: "#fff", fontWeight: 600, fontFamily: "var(--font-mono)" }}>SQLite DB</span>
-                      </div>
+                <div className="surface-card no-mb">
+                  <div className="card-head">
+                    <div>
+                      <div className="card-title">Active Review Pipeline</div>
+                      <div className="card-subtitle">Security & encryption controls</div>
                     </div>
                   </div>
-
-                  <div style={{ marginTop: "12px", paddingTop: "10px", borderTop: "1px solid var(--color-border)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ fontSize: "11px", color: "var(--color-muted-foreground)" }}>
-                      Auth: {isSupabaseConfigured() ? "Supabase Auth" : "PBKDF2 Engine"}
-                    </span>
-                    <button className="btn btn-outline" style={{ height: "26px", padding: "2px 8px", fontSize: "10.5px" }} onClick={loadEmails}>
-                      <Mail size={12}/> View Emails
-                    </button>
+                  <div className="pipeline-list">
+                    <div className="pipeline-row"><span>OWASP Security Agent</span><span className="tag-active">ENFORCING</span></div>
+                    <div className="pipeline-row"><span>Static & AST Analysis</span><span className="tag-active">ACTIVE</span></div>
+                    <div className="pipeline-row"><span>Style & Architecture</span><span className="tag-active">ACTIVE</span></div>
+                    <div className="pipeline-row"><span>AES-256-GCM Storage</span><span className="tag-active">ENCRYPTED</span></div>
                   </div>
                 </div>
               </div>
 
-              {/* Recent Pull Requests Table with Search Filter */}
-              <div className="card" style={{ marginTop: "16px" }}>
-                <div className="card-header" style={{ flexWrap: "wrap", gap: "10px" }}>
+              <div className="surface-card no-mb">
+                <div className="card-head">
                   <div>
-                    <div className="card-title">Recent Pull Requests & Audits</div>
-                    <div className="card-desc">Inspect code diffs, quality scores, and actionable recommendations</div>
+                    <div className="card-title">Recent Pull Requests</div>
+                    <div className="card-subtitle">Click any row to inspect findings and remediation patches</div>
                   </div>
                   <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
                     <input
                       type="text"
-                      className="input-field"
-                      style={{ width: "200px", padding: "4px 10px", fontSize: "11.5px", height: "30px" }}
-                      placeholder="Search PR or repo..."
+                      className="input"
+                      style={{ width: "210px", height: "30px", fontSize: "12px" }}
+                      placeholder="Filter PR or repo..."
                       value={prSearchQuery}
                       onChange={e => setPrSearchQuery(e.target.value)}
                     />
-                    <button className="btn btn-outline" style={{ height: "30px", fontSize: "11px" }} onClick={() => setActiveTab("prs")}>
-                      View All →
-                    </button>
+                    <button className="btn btn-ghost btn-sm" onClick={() => setActiveTab("prs")}>View All →</button>
                   </div>
                 </div>
-                <div className="table-container">
-                  <table className="data-table">
+                <div className="table-wrap">
+                  <table className="table">
                     <thead>
                       <tr>
                         <th>Pull Request</th>
                         <th>Repository</th>
                         <th>Author</th>
                         <th>Findings</th>
-                        <th>Quality Score</th>
-                        <th>Action</th>
+                        <th>Score</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {pulls
-                        .filter(p => !prSearchQuery || p.title.toLowerCase().includes(prSearchQuery.toLowerCase()) || p.repo.toLowerCase().includes(prSearchQuery.toLowerCase()))
-                        .slice(0, 5)
-                        .map((p, idx) => (
+                      {filteredPulls.slice(0, 5).map((p, idx) => (
                         <tr key={idx} style={{ cursor: "pointer" }} onClick={() => setSelectedPr(p)}>
-                          <td style={{ fontWeight: 600 }}>#{p.number} {p.title}</td>
-                          <td style={{ color: "var(--color-muted-foreground)", fontFamily: "var(--font-mono)" }}>{p.repo}</td>
-                          <td style={{ color: "var(--color-text-faint)" }}>@{p.author}</td>
-                          <td>
-                            <span className="badge badge-low">{p.findings?.length || 0} issues</span>
-                          </td>
-                          <td>
-                            <span style={{ fontWeight: 700, fontFamily: "var(--font-mono)", color: p.score >= 80 ? "var(--color-accent)" : p.score >= 60 ? "var(--color-warning)" : "var(--color-destructive)" }}>
-                              {p.score}/100
-                            </span>
-                          </td>
-                          <td>
-                            <span style={{ fontSize: "11px", color: "var(--color-cyan)", textDecoration: "underline" }}>Inspect →</span>
+                          <td style={{ fontWeight: 600 }}>{p.id} {p.title}</td>
+                          <td style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-secondary)" }}>{p.repo}</td>
+                          <td style={{ color: "var(--text-muted)" }}>@{p.author}</td>
+                          <td><span className="sev-pill sev-low">{p.findings?.length || 0} issues</span></td>
+                          <td style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: p.score >= 80 ? "var(--success)" : p.score >= 60 ? "var(--warning)" : "var(--danger)" }}>
+                            {p.score}/100
                           </td>
                         </tr>
                       ))}
@@ -816,168 +667,115 @@ function App() {
             </div>
           )}
 
-          {/* TAB 2: REVIEW ANY REPOSITORY */}
+          {/* TAB 2: REPOSITORY AUDIT */}
           {activeTab === "repo" && (
             <div>
-              <div className="page-header">
-                <h1 className="page-title">Review Repository</h1>
-                <p className="page-description">
-                  Enter any public GitHub repository, PR, commit, or file URL. The multi-agent pipeline extracts diffs and runs security analysis.
-                </p>
+              <div className="page-head">
+                <div>
+                  <h1 className="page-title">Repository Audit</h1>
+                  <p className="page-subtitle">Analyze any public GitHub repository, pull request, commit, or file.</p>
+                </div>
               </div>
 
-              <div className="card">
-                <div className="input-row" style={{ marginBottom: "12px" }}>
+              <div className="surface-card">
+                <div className="input-group">
                   <input
                     type="text"
-                    className="input-field"
-                    placeholder="e.g. https://github.com/owner/repo, owner/repo#12, or commit URL"
+                    className="input"
+                    placeholder="https://github.com/owner/repo, owner/repo#12, or commit URL"
                     value={repoInput}
                     onChange={e => setRepoInput(e.target.value)}
                   />
-                  <button
-                    className="btn btn-primary"
-                    disabled={repoBusy || !repoInput.trim()}
-                    onClick={runRepoReview}
-                  >
+                  <button className="btn btn-primary" disabled={repoBusy || !repoInput.trim()} onClick={runRepoReview}>
                     {repoBusy ? "Auditing..." : "Audit Repository"}
                   </button>
                 </div>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "10px", flexWrap: "wrap" }}>
-                  <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Quick targets:</span>
-                  <span className="quick-pill" onClick={() => setRepoInput("pallets/flask")}>pallets/flask</span>
-                  <span className="quick-pill" onClick={() => setRepoInput("fastapi/fastapi")}>fastapi/fastapi</span>
-                  <span className="quick-pill" onClick={() => setRepoInput("RUJUTA06/-Low-Cost-Early-Disease-Screening-from-Medical-Images-TB-Diabetic-Retinopathy-")}>RUJUTA06/disease-screening</span>
+                <div className="chip-row">
+                  <span style={{ fontSize: "11.5px", color: "var(--text-muted)" }}>Quick targets:</span>
+                  <button className="chip-btn" onClick={() => setRepoInput("pallets/flask")}>pallets/flask</button>
+                  <button className="chip-btn" onClick={() => setRepoInput("fastapi/fastapi")}>fastapi/fastapi</button>
+                  <button className="chip-btn" onClick={() => setRepoInput("Mahirlokare/ai-code-reviewer")}>Mahirlokare/ai-code-reviewer</button>
                 </div>
-                <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "8px" }}>
-                  Supports full repositories (auto-analyzes latest commit patch), specific PRs (`/pull/1`), commits (`/commit/sha`), or slugs (`owner/repo`).
-                </div>
-
-                {repoError && (
-                  <div className="alert alert-error" style={{ marginTop: "14px" }}>
-                    <AlertTriangle size={15}/>
-                    <span>{repoError}</span>
-                  </div>
-                )}
-
-                {repoSuccess && (
-                  <div className="alert alert-success" style={{ marginTop: "14px" }}>
-                    <CheckCircle2 size={15}/>
-                    <span>{repoSuccess}</span>
-                  </div>
-                )}
+                {repoError && <div className="alert alert-error"><AlertTriangle size={14}/><span>{repoError}</span></div>}
+                {repoSuccess && <div className="alert alert-success"><CheckCircle2 size={14}/><span>{repoSuccess}</span></div>}
               </div>
 
               {repoResult && (
-                <div className="card">
-                  <div className="card-header">
+                <div className="surface-card no-mb">
+                  <div className="card-head">
                     <div>
                       <div className="card-title">{repoResult.title || repoResult.pull_request}</div>
-                      <div className="card-desc">Target: {repoResult.pull_request} · Analyzed {repoResult.analyzed_lines} lines</div>
+                      <div className="card-subtitle">{repoResult.pull_request} · {repoResult.analyzed_lines} lines analyzed</div>
                     </div>
-                    <span style={{ fontSize: "18px", fontWeight: 700, fontFamily: "var(--font-mono)", color: repoResult.score >= 80 ? "var(--color-accent)" : "var(--color-warning)" }}>
-                      Score: {repoResult.score}/100
+                    <span style={{ fontFamily: "var(--font-mono)", fontSize: "18px", fontWeight: 700, color: repoResult.score >= 80 ? "var(--success)" : "var(--warning)" }}>
+                      {repoResult.score}/100
                     </span>
                   </div>
 
-                  <p style={{ fontSize: "13px", color: "var(--color-muted-foreground)", marginBottom: "16px" }}>
-                    {repoResult.summary}
-                  </p>
-
-                  {/* Severity Filter Tabs */}
-                  {repoResult.findings && repoResult.findings.length > 0 && (
-                    <div className="severity-filter-bar">
-                      <span style={{ fontSize: "11px", color: "var(--color-muted-foreground)", marginRight: "4px" }}>Filter:</span>
-                      <button
-                        className={"severity-filter-btn " + (repoSeverityFilter === "all" ? "active" : "")}
-                        onClick={() => setRepoSeverityFilter("all")}
-                      >
-                        All ({repoResult.findings.length})
-                      </button>
-                      <button
-                        className={"severity-filter-btn " + (repoSeverityFilter === "critical" ? "active critical" : "")}
-                        onClick={() => setRepoSeverityFilter("critical")}
-                      >
-                        Critical ({repoResult.findings.filter(f => f.severity === "critical").length})
-                      </button>
-                      <button
-                        className={"severity-filter-btn " + (repoSeverityFilter === "high" ? "active high" : "")}
-                        onClick={() => setRepoSeverityFilter("high")}
-                      >
-                        High ({repoResult.findings.filter(f => f.severity === "high").length})
-                      </button>
-                      <button
-                        className={"severity-filter-btn " + (repoSeverityFilter === "medium" ? "active" : "")}
-                        onClick={() => setRepoSeverityFilter("medium")}
-                      >
-                        Medium ({repoResult.findings.filter(f => f.severity === "medium").length})
-                      </button>
-                      <button
-                        className={"severity-filter-btn " + (repoSeverityFilter === "low" ? "active" : "")}
-                        onClick={() => setRepoSeverityFilter("low")}
-                      >
-                        Low ({repoResult.findings.filter(f => f.severity === "low").length})
-                      </button>
+                  {repoResult.findings?.length > 0 && (
+                    <div className="filter-row">
+                      {["all", "critical", "high", "medium", "low"].map(sev => (
+                        <button
+                          key={sev}
+                          className={"lang-tab " + (repoSeverityFilter === sev ? "active" : "")}
+                          onClick={() => setRepoSeverityFilter(sev)}
+                        >
+                          {sev.toUpperCase()} ({sev === "all" ? repoResult.findings.length : repoResult.findings.filter(f => f.severity === sev).length})
+                        </button>
+                      ))}
                     </div>
                   )}
 
-                  <div className="findings-container">
+                  <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
                     {repoResult.findings
                       ?.filter(f => repoSeverityFilter === "all" || f.severity === repoSeverityFilter)
                       .map((f, i) => (
-                      <div key={i} className={"finding-item " + (f.severity || "medium")}>
-                        <div className="finding-header">
-                          <span className="finding-title">{f.title}</span>
-                          <span className={"badge badge-" + (f.severity || "medium")}>{f.severity}</span>
-                        </div>
-                        <div className="finding-meta">
-                          <span>{f.file_path || "file"} : Line {f.line || "—"}</span>
-                          <span>·</span>
-                          <span style={{ color: "var(--color-cyan)" }}>Agent: {f.agent || "Security"}</span>
-                        </div>
-                        <div className="finding-desc">{f.description}</div>
-                        {f.suggestion && (
-                          <div style={{ marginTop: "10px" }}>
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "11px", color: "var(--color-muted-foreground)", marginBottom: "4px" }}>
-                              <span style={{ fontFamily: "var(--font-mono)", fontSize: "10.5px" }}>Actionable Remediation Patch</span>
-                              <button
-                                className="btn btn-outline"
-                                style={{ height: "22px", padding: "2px 8px", fontSize: "10px" }}
-                                onClick={() => copyPatch(f.suggestion, i)}
-                              >
-                                {copiedIndex === i ? <Check size={11}/> : <Copy size={11}/>}
-                                {copiedIndex === i ? "Copied" : "Copy Patch"}
-                              </button>
-                            </div>
-                            {renderDiffLines(f.suggestion)}
+                        <div key={i} className={"finding-card " + (f.severity || "medium")}>
+                          <div className="finding-top">
+                            <span className="finding-title">{f.title}</span>
+                            <span className={"sev-pill sev-" + (f.severity || "medium")}>{f.severity}</span>
                           </div>
-                        )}
-                      </div>
-                    ))}
+                          <div style={{ fontFamily: "var(--font-mono)", fontSize: "11px", color: "var(--text-muted)", marginBottom: "6px" }}>
+                            {f.file_path || "file"} : Line {f.line || "—"} · {f.agent || "security"}
+                          </div>
+                          <div style={{ fontSize: "13px", color: "var(--text-secondary)" }}>{f.description}</div>
+                          {f.suggestion && (
+                            <div>
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "8px" }}>
+                                <span style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>Remediation</span>
+                                <button className="btn btn-ghost btn-sm" onClick={() => copyPatch(f.suggestion, i)}>
+                                  {copiedIndex === i ? <Check size={12}/> : <Copy size={12}/>}
+                                  {copiedIndex === i ? "Copied" : "Copy"}
+                                </button>
+                              </div>
+                              {renderDiffLines(f.suggestion)}
+                            </div>
+                          )}
+                        </div>
+                      ))}
                   </div>
                 </div>
               )}
             </div>
           )}
 
-          {/* TAB 3: DIRECT CODE RUNNER */}
+          {/* TAB 3: CODE RUNNER */}
           {activeTab === "code" && (
             <div>
-              <div className="page-header">
-                <h1 className="page-title">Direct Code Runner</h1>
-                <p className="page-description">
-                  Paste or edit source code in any language to run multi-agent security and syntax checks in real time.
-                </p>
+              <div className="page-head">
+                <div>
+                  <h1 className="page-title">Code Runner</h1>
+                  <p className="page-subtitle">Run multi-agent security, correctness, and style checks on any snippet.</p>
+                </div>
               </div>
 
-              <div className="code-split-view">
-                {/* Left Editor Pane */}
-                <div className="card" style={{ margin: 0 }}>
-                  <div className="lang-bar">
+              <div className="ide-grid">
+                <div className="surface-card no-mb">
+                  <div className="lang-tabs">
                     {Object.entries(MULTI_LANG_PRESETS).map(([k, p]) => (
                       <button
                         key={k}
-                        className={"lang-btn " + (selectedLang === k ? "active" : "")}
+                        className={"lang-tab " + (selectedLang === k ? "active" : "")}
                         onClick={() => {
                           setSelectedLang(k);
                           setCodeSnippet(p.sample);
@@ -990,104 +788,63 @@ function App() {
                     ))}
                   </div>
 
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px", fontSize: "11px", color: "var(--color-muted-foreground)" }}>
-                    <span style={{ fontFamily: "var(--font-mono)", color: "var(--color-cyan)", fontWeight: 500 }}>
-                      snippet.{MULTI_LANG_PRESETS[selectedLang].ext}
-                    </span>
-                    <span style={{ fontFamily: "var(--font-mono)" }}>
-                      {codeSnippet.split("\n").length} lines · {codeSnippet.length} chars
-                    </span>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11.5px", color: "var(--text-muted)", fontFamily: "var(--font-mono)", marginBottom: "8px" }}>
+                    <span>snippet.{MULTI_LANG_PRESETS[selectedLang].ext}</span>
+                    <span>{codeSnippet.split("\n").length} lines · {codeSnippet.length} chars</span>
                   </div>
 
                   <textarea
-                    className="code-textarea"
-                    style={{ minHeight: "280px" }}
+                    className="code-editor"
                     value={codeSnippet}
                     onChange={e => setCodeSnippet(e.target.value)}
                     placeholder="Paste your source code here..."
                   />
 
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "12px" }}>
-                    <span style={{ fontSize: "11px", color: "var(--color-text-faint)" }}>
-                      OWASP Top 10 · AST Bugs · Style
-                    </span>
-                    <button
-                      className="btn btn-primary"
-                      disabled={codeBusy || !codeSnippet.trim()}
-                      onClick={runCodeReview}
-                    >
-                      <Play size={13}/>
-                      {codeBusy ? "Running Analysis..." : "Run Analysis"}
+                    <span style={{ fontSize: "11.5px", color: "var(--text-muted)" }}>OWASP Top 10 · AST · Style</span>
+                    <button className="btn btn-primary" disabled={codeBusy || !codeSnippet.trim()} onClick={runCodeReview}>
+                      <Play size={13}/><span>{codeBusy ? "Analyzing..." : "Run Analysis"}</span>
                     </button>
                   </div>
-
-                  {codeError && (
-                    <div className="alert alert-error" style={{ marginTop: "14px" }}>
-                      <AlertTriangle size={15}/>
-                      <span>{codeError}</span>
-                    </div>
-                  )}
+                  {codeError && <div className="alert alert-error"><AlertTriangle size={14}/><span>{codeError}</span></div>}
                 </div>
 
-                {/* Right Results Pane */}
-                <div className="card" style={{ margin: 0, minHeight: "360px" }}>
+                <div className="surface-card no-mb">
                   {codeResult ? (
                     <div>
-                      <div className="card-header">
+                      <div className="card-head">
                         <div>
                           <div className="card-title">Analysis Findings</div>
-                          <div className="card-desc">{codeResult.findings?.length || 0} issues identified in {selectedLang}</div>
+                          <div className="card-subtitle">{codeResult.findings?.length || 0} issue(s) in {selectedLang}</div>
                         </div>
-                        <span style={{ fontSize: "17px", fontWeight: 700, fontFamily: "var(--font-mono)", color: codeResult.score >= 80 ? "var(--color-accent)" : "var(--color-warning)" }}>
-                          Score: {codeResult.score}/100
-                        </span>
+                        <span className="tag-active">{codeResult.engine}</span>
                       </div>
-
-                      <p style={{ fontSize: "12.5px", color: "var(--color-muted-foreground)", marginBottom: "14px" }}>
-                        {codeResult.summary}
-                      </p>
-
-                      <div className="findings-container">
-                        {codeResult.findings?.map((f, i) => (
-                          <div key={i} className={"finding-item " + (f.severity || "medium")}>
-                            <div className="finding-header">
-                              <span className="finding-title">{f.title}</span>
-                              <span className={"badge badge-" + (f.severity || "medium")}>{f.severity}</span>
-                            </div>
-                            <div className="finding-meta">
-                              <span>Line {f.line || "—"}</span>
-                              <span>·</span>
-                              <span style={{ color: "var(--color-cyan)" }}>Agent: {f.agent}</span>
-                            </div>
-                            <div className="finding-desc">{f.description}</div>
-                            {f.suggestion && (
-                              <div style={{ marginTop: "8px" }}>
-                                {renderDiffLines(f.suggestion)}
+                      <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                        {codeResult.findings?.length === 0 ? (
+                          <div className="alert alert-success"><CheckCircle2 size={15}/><span>No issues detected in this snippet.</span></div>
+                        ) : (
+                          codeResult.findings?.map((f, i) => (
+                            <div key={i} className={"finding-card " + (f.severity || "medium")}>
+                              <div className="finding-top">
+                                <span className="finding-title">{f.title}</span>
+                                <span className={"sev-pill sev-" + (f.severity || "medium")}>{f.severity}</span>
                               </div>
-                            )}
-                          </div>
-                        ))}
+                              <div style={{ fontFamily: "var(--font-mono)", fontSize: "11px", color: "var(--text-muted)", marginBottom: "4px" }}>
+                                Line {f.line || "—"} · {f.agent}
+                              </div>
+                              <div style={{ fontSize: "12.5px", color: "var(--text-secondary)" }}>{f.description}</div>
+                              {f.suggestion && renderDiffLines(f.suggestion)}
+                            </div>
+                          ))
+                        )}
                       </div>
                     </div>
                   ) : (
-                    <div className="empty-state-box">
-                      <div className="empty-state-icon">
-                        <Terminal size={22}/>
-                      </div>
-                      <div style={{ fontWeight: 600, color: "#fff", fontSize: "14px" }}>Multi-Agent Inspection Terminal</div>
-                      <div style={{ fontSize: "12px", maxWidth: "340px", lineHeight: "1.6" }}>
-                        Click <strong>Run Analysis</strong> to dispatch specialized LLM agents for security vulnerability scanning, memory safety audits, and code optimization.
-                      </div>
-                      <div style={{ marginTop: "12px", display: "flex", flexDirection: "column", gap: "6px", width: "100%", maxWidth: "300px", fontSize: "11px", textAlign: "left" }}>
-                        <div style={{ padding: "6px 10px", background: "var(--color-primary)", borderRadius: "5px", color: "var(--color-muted-foreground)" }}>
-                          ✓ OWASP Top 10 Injection Checks
-                        </div>
-                        <div style={{ padding: "6px 10px", background: "var(--color-primary)", borderRadius: "5px", color: "var(--color-muted-foreground)" }}>
-                          ✓ Memory Leaks & Type Coercion
-                        </div>
-                        <div style={{ padding: "6px 10px", background: "var(--color-primary)", borderRadius: "5px", color: "var(--color-muted-foreground)" }}>
-                          ✓ Actionable Unified Diff Remediations
-                        </div>
+                    <div style={{ height: "100%", minHeight: "320px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", gap: "10px", color: "var(--text-muted)" }}>
+                      <Terminal size={28}/>
+                      <div style={{ fontWeight: 600, color: "var(--text-primary)" }}>Ready for Inspection</div>
+                      <div style={{ fontSize: "12.5px", maxWidth: "300px" }}>
+                        Select a language preset or paste code on the left, then click <strong>Run Analysis</strong>.
                       </div>
                     </div>
                   )}
@@ -1099,280 +856,144 @@ function App() {
           {/* TAB 4: PULL REQUESTS */}
           {activeTab === "prs" && (
             <div>
-              <div className="page-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: "12px" }}>
+              <div className="page-head">
                 <div>
                   <h1 className="page-title">Pull Requests History</h1>
-                  <p className="page-description">
-                    Audited pull request records stored persistently. Click on any row to inspect modified context and actionable recommendations.
-                  </p>
+                  <p className="page-subtitle">Encrypted audit records stored in SQLite. Click any row for full findings.</p>
                 </div>
                 <input
                   type="text"
-                  className="input-field"
+                  className="input"
                   style={{ width: "240px" }}
-                  placeholder="Filter pull requests or repo..."
+                  placeholder="Filter pull requests..."
                   value={prSearchQuery}
                   onChange={e => setPrSearchQuery(e.target.value)}
                 />
               </div>
 
-              <div className="table-container">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Pull Request</th>
-                      <th>Repository</th>
-                      <th>Author</th>
-                      <th>Findings</th>
-                      <th>Quality Score</th>
-                      <th>Date</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {pulls
-                      .filter(p => !prSearchQuery || p.title.toLowerCase().includes(prSearchQuery.toLowerCase()) || p.repo.toLowerCase().includes(prSearchQuery.toLowerCase()))
-                      .map((p, idx) => (
-                      <tr key={idx} style={{ cursor: "pointer" }} onClick={() => setSelectedPr(p)}>
-                        <td style={{ fontWeight: 600 }}>#{p.number} {p.title}</td>
-                        <td style={{ color: "var(--color-muted-foreground)", fontFamily: "var(--font-mono)" }}>{p.repo}</td>
-                        <td style={{ color: "var(--color-text-faint)" }}>@{p.author}</td>
-                        <td>
-                          <span className="badge badge-low">{p.findings?.length || 0} findings</span>
-                        </td>
-                        <td>
-                          <span style={{ fontWeight: 700, fontFamily: "var(--font-mono)", color: p.score >= 80 ? "var(--color-accent)" : p.score >= 60 ? "var(--color-warning)" : "var(--color-destructive)" }}>
-                            {p.score}/100
-                          </span>
-                        </td>
-                        <td style={{ color: "var(--color-muted-foreground)", fontSize: "11px", fontFamily: "var(--font-mono)" }}>
-                          {new Date(p.created_at * 1000).toLocaleDateString()}
-                        </td>
+              <div className="surface-card no-mb" style={{ padding: 0, overflow: "hidden" }}>
+                <div className="table-wrap" style={{ border: "none" }}>
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Pull Request</th>
+                        <th>Repository</th>
+                        <th>Author</th>
+                        <th>Findings</th>
+                        <th>Quality Score</th>
+                        <th>Status</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {filteredPulls.map((p, idx) => (
+                        <tr key={idx} style={{ cursor: "pointer" }} onClick={() => setSelectedPr(p)}>
+                          <td style={{ fontWeight: 600 }}>{p.id} {p.title}</td>
+                          <td style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-secondary)" }}>{p.repo}</td>
+                          <td style={{ color: "var(--text-muted)" }}>@{p.author}</td>
+                          <td><span className="sev-pill sev-low">{p.findings?.length || 0} findings</span></td>
+                          <td style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: p.score >= 80 ? "var(--success)" : p.score >= 60 ? "var(--warning)" : "var(--danger)" }}>
+                            {p.score}/100
+                          </td>
+                          <td style={{ fontSize: "12px", color: "var(--text-secondary)" }}>{p.status}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}
         </main>
       </div>
 
-      {/* PR Diff Modal */}
+      {/* PR Inspection Modal */}
       {selectedPr && (
-        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setSelectedPr(null); }}>
-          <div className="modal-card" style={{ maxWidth: "720px" }}>
-            <div className="modal-header">
+        <div className="modal-backdrop" onClick={e => { if (e.target === e.currentTarget) setSelectedPr(null); }}>
+          <div className="modal" style={{ width: "min(680px, 100%)" }}>
+            <div className="card-head">
               <div>
-                <div className="modal-title">Pull Request #{selectedPr.number}: {selectedPr.title}</div>
-                <div style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "2px" }}>
-                  Repository: {selectedPr.repo} · Author: @{selectedPr.author} · Quality: {selectedPr.score}/100
-                </div>
+                <div className="card-title">{selectedPr.id}: {selectedPr.title}</div>
+                <div className="card-subtitle">{selectedPr.repo} · @{selectedPr.author} · Score {selectedPr.score}/100</div>
               </div>
-              <button className="close-btn" onClick={() => setSelectedPr(null)}><X size={16}/></button>
+              <button className="btn btn-ghost btn-icon" onClick={() => setSelectedPr(null)}><X size={16}/></button>
             </div>
-
-            <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginBottom: "16px" }}>
-              {selectedPr.summary}
-            </p>
-
-            <div className="findings-container">
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
               {selectedPr.findings?.map((f, i) => (
-                <div key={i} className={"finding-item " + (f.severity || "medium")}>
-                  <div className="finding-header">
+                <div key={i} className={"finding-card " + (f.severity || "medium")}>
+                  <div className="finding-top">
                     <span className="finding-title">{f.title}</span>
-                    <span className={"badge badge-" + (f.severity || "medium")}>{f.severity}</span>
+                    <span className={"sev-pill sev-" + (f.severity || "medium")}>{f.severity}</span>
                   </div>
-                  <div className="finding-meta">
-                    {f.file_path || "source.py"} : Line {f.line || "—"} · Agent: {f.agent}
+                  <div style={{ fontFamily: "var(--font-mono)", fontSize: "11px", color: "var(--text-muted)", marginBottom: "4px" }}>
+                    {f.file_path || "source.py"} : Line {f.line || "—"}
                   </div>
-                  <div className="finding-desc">{f.description}</div>
-                  {f.suggestion && (
-                    <div style={{ marginTop: "10px" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "11px", color: "var(--color-muted-foreground)", marginBottom: "4px" }}>
-                        <span style={{ fontFamily: "var(--font-mono)", fontSize: "10.5px" }}>Remediation Patch</span>
-                        <button
-                          className="btn btn-outline"
-                          style={{ height: "22px", padding: "2px 8px", fontSize: "10px" }}
-                          onClick={() => copyPatch(f.suggestion, i)}
-                        >
-                          {copiedIndex === i ? <Check size={11}/> : <Copy size={11}/>}
-                          {copiedIndex === i ? "Copied" : "Copy Patch"}
-                        </button>
-                      </div>
-                      {renderDiffLines(f.suggestion)}
-                    </div>
-                  )}
+                  <div style={{ fontSize: "12.5px", color: "var(--text-secondary)" }}>{f.description}</div>
+                  {f.suggestion && renderDiffLines(f.suggestion)}
                 </div>
               ))}
-            </div>
-
-            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "20px" }}>
-              <button className="btn btn-secondary" onClick={() => setSelectedPr(null)}>Close</button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Authentication & Supabase Configuration Modal */}
+      {/* Auth & Supabase Modal */}
       {authModalOpen && (
-        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setAuthModalOpen(false); }}>
-          <div className="modal-card" style={{ maxWidth: "440px" }}>
-            <div className="modal-header">
+        <div className="modal-backdrop" onClick={e => { if (e.target === e.currentTarget) setAuthModalOpen(false); }}>
+          <div className="modal" style={{ width: "min(440px, 100%)" }}>
+            <div className="card-head">
               <div>
-                <div className="modal-title">
+                <div className="card-title">
                   {authMode === "signup" && "Create Account"}
                   {authMode === "signin" && "Sign In"}
                   {authMode === "config" && "Supabase Settings"}
                 </div>
-                <div style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "2px" }}>
-                  {authMode === "config"
-                    ? "Connect your Supabase project for managed authentication and confirmation emails."
-                    : isSupabaseConfigured()
-                    ? "Secured by Supabase Auth (confirmation email automatically sent)"
-                    : "ReviewPilot Developer Access"}
+                <div className="card-subtitle">
+                  {isSupabaseConfigured() ? "Managed by Supabase Auth" : "PBKDF2 600k + AES-256-GCM Protected"}
                 </div>
               </div>
-              <button className="close-btn" onClick={() => setAuthModalOpen(false)}><X size={16}/></button>
+              <button className="btn btn-ghost btn-icon" onClick={() => setAuthModalOpen(false)}><X size={16}/></button>
             </div>
 
-            <div className="segmented-control">
-              <button
-                type="button"
-                className={"segmented-btn " + (authMode === "signin" ? "active" : "")}
-                onClick={() => { setAuthMode("signin"); setAuthError(""); setAuthSuccess(""); }}
-              >
-                Sign In
-              </button>
-              <button
-                type="button"
-                className={"segmented-btn " + (authMode === "signup" ? "active" : "")}
-                onClick={() => { setAuthMode("signup"); setAuthError(""); setAuthSuccess(""); }}
-              >
-                Sign Up
-              </button>
-              <button
-                type="button"
-                className={"segmented-btn " + (authMode === "config" ? "active" : "")}
-                onClick={() => { setAuthMode("config"); setAuthError(""); setAuthSuccess(""); }}
-              >
-                Supabase
-              </button>
+            <div className="segmented">
+              <button type="button" className={"seg-btn " + (authMode === "signin" ? "active" : "")} onClick={() => { setAuthMode("signin"); setAuthError(""); setAuthSuccess(""); }}>Sign In</button>
+              <button type="button" className={"seg-btn " + (authMode === "signup" ? "active" : "")} onClick={() => { setAuthMode("signup"); setAuthError(""); setAuthSuccess(""); }}>Sign Up</button>
+              <button type="button" className={"seg-btn " + (authMode === "config" ? "active" : "")} onClick={() => { setAuthMode("config"); setAuthError(""); setAuthSuccess(""); }}>Supabase</button>
             </div>
 
-            <form onSubmit={handleAuth}>
+            <form onSubmit={handleAuth} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
               {authMode === "config" ? (
                 <>
-                  <div style={{ marginBottom: "12px" }}>
-                    <label style={{ display: "block", fontSize: "11px", fontWeight: 600, color: "var(--text-muted)", marginBottom: "4px" }}>
-                      SUPABASE PROJECT URL
-                    </label>
-                    <input
-                      type="url"
-                      className="input-field"
-                      placeholder="https://your-project.supabase.co"
-                      value={sbUrl}
-                      onChange={e => setSbUrl(e.target.value)}
-                    />
+                  <div>
+                    <label style={{ display: "block", fontSize: "11px", fontWeight: 600, color: "var(--text-muted)", marginBottom: "4px" }}>SUPABASE PROJECT URL</label>
+                    <input type="url" className="input" placeholder="https://your-project.supabase.co" value={sbUrl} onChange={e => setSbUrl(e.target.value)}/>
                   </div>
-                  <div style={{ marginBottom: "16px" }}>
-                    <label style={{ display: "block", fontSize: "11px", fontWeight: 600, color: "var(--text-muted)", marginBottom: "4px" }}>
-                      SUPABASE ANON KEY
-                    </label>
-                    <input
-                      type="password"
-                      className="input-field"
-                      placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-                      value={sbKey}
-                      onChange={e => setSbKey(e.target.value)}
-                    />
+                  <div>
+                    <label style={{ display: "block", fontSize: "11px", fontWeight: 600, color: "var(--text-muted)", marginBottom: "4px" }}>SUPABASE ANON KEY</label>
+                    <input type="password" className="input" placeholder="eyJ..." value={sbKey} onChange={e => setSbKey(e.target.value)}/>
                   </div>
-                  <button type="submit" className="btn btn-supabase" style={{ width: "100%" }}>
-                    Save Supabase Configuration
-                  </button>
+                  <button type="submit" className="btn btn-primary" style={{ width: "100%" }}>Save Configuration</button>
                 </>
               ) : (
                 <>
                   {authMode === "signup" && (
-                    <div style={{ marginBottom: "12px" }}>
-                      <label style={{ display: "block", fontSize: "11px", fontWeight: 600, color: "var(--text-muted)", marginBottom: "4px" }}>
-                        FULL NAME (OPTIONAL)
-                      </label>
-                      <input
-                        type="text"
-                        className="input-field"
-                        placeholder="Sarah Connor"
-                        value={authFullName}
-                        onChange={e => setAuthFullName(e.target.value)}
-                      />
+                    <div>
+                      <label style={{ display: "block", fontSize: "11px", fontWeight: 600, color: "var(--text-muted)", marginBottom: "4px" }}>FULL NAME (OPTIONAL)</label>
+                      <input type="text" className="input" placeholder="Alex Mercer" value={authFullName} onChange={e => setAuthFullName(e.target.value)}/>
                     </div>
                   )}
-
-                  <div style={{ marginBottom: "12px" }}>
-                    <label style={{ display: "block", fontSize: "11px", fontWeight: 600, color: "var(--text-muted)", marginBottom: "4px" }}>
-                      EMAIL ADDRESS
-                    </label>
-                    <input
-                      type="email"
-                      required
-                      className="input-field"
-                      placeholder="developer@company.com"
-                      value={authEmail}
-                      onChange={e => setAuthEmail(e.target.value)}
-                    />
+                  <div>
+                    <label style={{ display: "block", fontSize: "11px", fontWeight: 600, color: "var(--text-muted)", marginBottom: "4px" }}>EMAIL ADDRESS</label>
+                    <input type="email" required className="input" placeholder="developer@company.com" value={authEmail} onChange={e => setAuthEmail(e.target.value)}/>
                   </div>
-
-                  <div style={{ marginBottom: "16px" }}>
-                    <label style={{ display: "block", fontSize: "11px", fontWeight: 600, color: "var(--text-muted)", marginBottom: "4px" }}>
-                      PASSWORD
-                    </label>
-                    <input
-                      type="password"
-                      required
-                      className="input-field"
-                      placeholder="Minimum 6 characters"
-                      value={authPassword}
-                      onChange={e => setAuthPassword(e.target.value)}
-                    />
+                  <div>
+                    <label style={{ display: "block", fontSize: "11px", fontWeight: 600, color: "var(--text-muted)", marginBottom: "4px" }}>PASSWORD</label>
+                    <input type="password" required className="input" placeholder="Minimum 6 characters" value={authPassword} onChange={e => setAuthPassword(e.target.value)}/>
                   </div>
-
-                  {authMode === "signup" && (
-                    <div style={{ fontSize: "11.5px", color: "var(--text-muted)", marginBottom: "14px", display: "flex", alignItems: "center", gap: "6px" }}>
-                      <Mail size={13} style={{ color: "var(--supabase-green)" }}/>
-                      <span>A confirmation email will be sent directly to your address.</span>
-                    </div>
-                  )}
-
-                  {authError && (
-                    <div className="alert alert-error">
-                      <span>{authError}</span>
-                    </div>
-                  )}
-
-                  {authSuccess && (
-                    <div className="alert alert-success">
-                      <CheckCircle2 size={14}/>
-                      <span>{authSuccess}</span>
-                    </div>
-                  )}
-
-                  <button
-                    type="submit"
-                    className={"btn " + (isSupabaseConfigured() ? "btn-supabase" : "btn-primary")}
-                    style={{ width: "100%" }}
-                    disabled={authBusy}
-                  >
-                    {authBusy ? "Processing..." : authMode === "signup" ? "Create Account & Send Confirmation Email" : "Sign In"}
+                  {authError && <div className="alert alert-error" style={{ marginTop: 0 }}><span>{authError}</span></div>}
+                  {authSuccess && <div className="alert alert-success" style={{ marginTop: 0 }}><CheckCircle2 size={14}/><span>{authSuccess}</span></div>}
+                  <button type="submit" className="btn btn-primary" style={{ width: "100%" }} disabled={authBusy}>
+                    {authBusy ? "Processing..." : authMode === "signup" ? "Create Account" : "Sign In"}
                   </button>
-
-                  <div style={{ marginTop: "14px", textAlign: "center" }}>
-                    <button
-                      type="button"
-                      style={{ background: "none", border: "none", color: "var(--text-muted)", fontSize: "11px", cursor: "pointer", textDecoration: "underline" }}
-                      onClick={() => setAuthMode("config")}
-                    >
-                      {isSupabaseConfigured() ? "⚙️ Supabase Configured (Click to change)" : "⚙️ Configure custom Supabase project"}
-                    </button>
-                  </div>
                 </>
               )}
             </form>
@@ -1380,62 +1001,39 @@ function App() {
         </div>
       )}
 
-      {/* Confirmation Email Viewer Modal */}
+      {/* Email Log Modal */}
       {emailModalOpen && (
-        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setEmailModalOpen(false); }}>
-          <div className="modal-card" style={{ maxWidth: "680px" }}>
-            <div className="modal-header">
+        <div className="modal-backdrop" onClick={e => { if (e.target === e.currentTarget) setEmailModalOpen(false); }}>
+          <div className="modal" style={{ width: "min(640px, 100%)" }}>
+            <div className="card-head">
               <div>
-                <div className="modal-title">Email Notification Log</div>
-                <div style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "2px" }}>
-                  Verified delivery records for confirmation emails and sign-in notices.
-                </div>
+                <div className="card-title">Confirmation Emails</div>
+                <div className="card-subtitle">Decrypted notification log for your authenticated account</div>
               </div>
-              <button className="close-btn" onClick={() => setEmailModalOpen(false)}><X size={16}/></button>
+              <button className="btn btn-ghost btn-icon" onClick={() => setEmailModalOpen(false)}><X size={16}/></button>
             </div>
-
             {emailLoading ? (
-              <div style={{ padding: "20px", textAlign: "center", color: "var(--text-muted)" }}>Loading email records...</div>
+              <div style={{ padding: "20px", textAlign: "center", color: "var(--text-muted)" }}>Loading...</div>
             ) : sentEmails.length === 0 ? (
-              <div style={{ padding: "20px", textAlign: "center", color: "var(--text-muted)" }}>
-                No confirmation emails found. Register an account to trigger one.
-              </div>
+              <div style={{ padding: "20px", textAlign: "center", color: "var(--text-muted)" }}>No email records found for your session.</div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                 {sentEmails.map(eml => (
-                  <div key={eml.id} className="card" style={{ padding: "14px", margin: 0 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
-                      <span style={{ fontWeight: 600, fontSize: "13px" }}>{eml.subject}</span>
-                      <span className="badge badge-low" style={{ color: "#34d399", background: "rgba(52, 211, 153, 0.1)" }}>
-                        ✓ {eml.status}
-                      </span>
+                  <div key={eml.id} className="finding-card info">
+                    <div className="finding-top">
+                      <span className="finding-title">{eml.subject}</span>
+                      <span className="tag-active">{eml.status}</span>
                     </div>
-                    <div style={{ fontSize: "11px", color: "var(--text-muted)", marginBottom: "8px" }}>
+                    <div style={{ fontSize: "11.5px", color: "var(--text-muted)", marginBottom: "8px" }}>
                       To: {eml.recipient} · {new Date(eml.created_at * 1000).toLocaleString()}
                     </div>
-                    <pre
-                      style={{
-                        background: "var(--color-input)",
-                        padding: "12px",
-                        borderRadius: "6px",
-                        border: "1px solid var(--color-border)",
-                        fontSize: "12px",
-                        fontFamily: "var(--font-sans)",
-                        whiteSpace: "pre-wrap",
-                        color: "var(--color-card-foreground)",
-                        margin: 0
-                      }}
-                    >
+                    <pre style={{ background: "var(--bg-input)", padding: "10px", borderRadius: "6px", border: "1px solid var(--border-subtle)", fontSize: "12px", fontFamily: "var(--font-sans)", whiteSpace: "pre-wrap", margin: 0 }}>
                       {eml.body_text}
                     </pre>
                   </div>
                 ))}
               </div>
             )}
-
-            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "16px" }}>
-              <button className="btn btn-secondary" onClick={() => setEmailModalOpen(false)}>Close</button>
-            </div>
           </div>
         </div>
       )}
